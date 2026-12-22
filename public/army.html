@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Army parser</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <h2 id="army-heading">Get your army link resolved</h2>
+    <form id="army-form">
+        <label for="army-link">Army Link</label>
+        <input type="text" id="army-link" placeholder="Enter army link" required>
+        <br>
+        <button type="submit">Show army</button>
+    </form>
+    <br>
+    <p id="status"></p>
+    <div id="army-output"></div>
+    <script>
+        const form = document.querySelector("#army-form")
+        const input = document.querySelector("#army-link")
+        const status = document.querySelector("#status")
+        const output = document.querySelector("#army-output")
+
+        function renderArmy(army) {
+            output.replaceChildren();
+
+            renderSection("Troops", army.troops);
+            renderSection("Spells", army.spells);
+            renderHeroes(army.heroes);
+            renderSection("Clan Castle Troops", army.clanCastle.troops);
+            renderSection("Clan Castle Spells", army.clanCastle.spells);
+        }
+
+        function createUnitIcon(unit) {
+            if (!unit.slug) {
+                return null;
+            }
+
+            const icon = document.createElement("img");
+            icon.src = `https://assets.clashperk.com/${unit.slug}`;
+            icon.alt = unit.name;
+            icon.width = 64;
+            icon.height = 64;
+            icon.loading = "lazy";
+            return icon;
+        }
+
+        function renderSection(title, entries) {
+            const section = document.createElement("section");
+            const heading = document.createElement("h3");
+
+            heading.textContent = title;
+            section.appendChild(heading);
+
+            entries.forEach(({ unit, count }) => {
+                const card = document.createElement("div");
+                const icon = createUnitIcon(unit);
+
+                const name = document.createElement("span");
+                name.textContent = `${unit.name} × ${count}`;
+
+                if (icon) {
+                    card.appendChild(icon);
+                }
+                card.appendChild(name);
+                section.appendChild(card);
+            });
+
+            output.appendChild(section);
+        }
+
+        function renderHeroes(heroes) {
+            const section = document.createElement("section");
+            const heading = document.createElement("h3");
+
+            heading.textContent = "Heroes";
+            section.appendChild(heading);
+
+            heroes.forEach((hero) => {
+                const card = document.createElement("div");
+                const heroIcon = createUnitIcon(hero.unit);
+
+                if (heroIcon) {
+                    card.appendChild(heroIcon);
+                }
+
+                const heroName = document.createElement("span");
+                heroName.textContent = hero.unit.name;
+                card.appendChild(heroName);
+
+                if (hero.pet) {
+                    const petIcon = createUnitIcon(hero.pet);
+                    if (petIcon) {
+                        card.appendChild(petIcon);
+                    }
+
+                    const petName = document.createElement("span");
+                    petName.textContent = `Pet: ${hero.pet.name}`;
+                    card.appendChild(petName);
+                }
+
+                if (hero.equipment.length) {
+                    hero.equipment.forEach((item) => {
+                        const equipmentIcon = createUnitIcon(item);
+                        if (equipmentIcon) {
+                            card.appendChild(equipmentIcon);
+                        }
+
+                        const equipmentName = document.createElement("span");
+                        equipmentName.textContent = item.name;
+                        card.appendChild(equipmentName);
+                    });
+                }
+
+                section.appendChild(card);
+            });
+
+            output.appendChild(section);
+        }
+        
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault()
+
+            status.innerText = "Parsing army..."
+            output.replaceChildren();
+
+            try {
+                const response = await fetch("/armyparser", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        armyLink: input.value.trim()
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || "Unable to parse army");
+                }
+
+                status.textContent = "Army parsed.";
+                renderArmy(data);
+            } catch (error) {
+                status.textContent = error.message;
+            }
+        })
+    </script>
+</body>
+</html>

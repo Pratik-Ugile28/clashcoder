@@ -2,11 +2,13 @@ require("dotenv").config();          // load .env
 const path = require("path");
 const express = require("express");
 const axios = require("axios");      // for API calls
+const { parseArmyLink } = require("clashofclans.js");
 
 const app = express();
 const COC_API_BASE_URL = process.env.CLASH_API_BASE_URL || "https://cocproxy.royaleapi.dev/v1";
 
 app.use(express.static(path.join(__dirname, "../public")));
+app.use(express.json());
 
 // fetch clan members
 app.get("/clan-members", async (req, res) => {
@@ -111,7 +113,25 @@ app.get("/clan-war-members", async (req, res) => {
   }
 });
 
+app.post("/armyparser", (req, res) => {
+  const armyLink = req.body?.armyLink;
 
+  if (typeof armyLink !== "string" || !armyLink.trim()) {
+    return res.status(400).json({
+      message: "Army link is required"
+    });
+  }
+
+  const army = parseArmyLink(armyLink);
+
+  if (!army) {
+    return res.status(400).json({
+      message: "Invalid army link"
+    });
+  }
+
+  return res.json(army);
+});
 if (require.main === module) {
   const PORT = process.env.PORT || 3000;
 
